@@ -69,14 +69,14 @@ const titleText = wine
           )}
 
           <div class="flex h-full min-w-0 flex-1 flex-col justify-between py-1 text-left">
-            <p class="text-[13px] leading-tight text-wine-900/65">
+            <p class="text-[13px] leading-tight text-wine-900/70">
               {wine.data.bodega}
             </p>
             <span class="inline-flex items-center gap-1.5 text-[13px] font-semibold text-wine-900/75">
               <span class={`h-2.5 w-2.5 flex-shrink-0 rounded-full ${meta.dot}`} />
               {meta.label}
             </span>
-            <span class="text-[13px] font-medium text-wine-900/60 tabular-nums">
+            <span class="text-[13px] font-medium text-wine-900/70 tabular-nums">
               {formatFechaToma(wine.data.fechaToma)}
             </span>
           </div>
@@ -88,7 +88,7 @@ const titleText = wine
       class="flex aspect-square items-center justify-center rounded-lg bg-wood-950/50 shadow-[inset_0_2px_8px_rgba(0,0,0,0.55)] ring-1 ring-black/20"
       title={titleText}
     >
-      <span class="text-[11px] font-medium text-cream-100/30 tabular-nums">{posicion}</span>
+      <span class="text-[11px] font-medium text-cream-100/90 tabular-nums">{posicion}</span>
     </div>
   )
 }

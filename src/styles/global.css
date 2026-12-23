@@ -35,7 +35,7 @@
   --color-gold-300: #e3c579;
   --color-gold-400: #d4a54a;
   --color-gold-500: #bd8a2c;
-  --color-gold-600: #9a6d1f;
+  --color-gold-600: #855c18;
 
   /* Madera (marco y baldas del mueble de la vinoteca) — roble cálido, suave */
   --color-wood-600: #a67c56;
@@ -112,6 +112,11 @@
     outline: 2px solid var(--color-wine-600);
     outline-offset: 2px;
     border-radius: 2px;
+  }
+
+  /* Sobre la madera el burdeos no contrasta: foco en crema */
+  .mueble :focus-visible {
+    outline: 3px solid var(--color-cream-50);
   }
 }
 
