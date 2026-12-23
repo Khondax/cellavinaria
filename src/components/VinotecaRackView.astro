@@ -25,7 +25,7 @@ const tipo = `Rack ${vinoteca.filas}×${vinoteca.columnas}`;
   >
     <div>
       <p class="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-gold-600">
-        {tipo} · {vinoteca.capacidad} botellas
+        {tipo} · {vinoteca.capacidad} huecos
       </p>
       <h2 class="font-display text-3xl font-semibold text-wine-800">
         {vinoteca.nombre}
@@ -36,7 +36,7 @@ const tipo = `Rack ${vinoteca.filas}×${vinoteca.columnas}`;
       <div class="mb-1 flex items-baseline justify-between text-sm">
         <span class="font-medium text-wine-900/70">Ocupación</span>
         <span class="font-semibold tabular-nums text-wine-800">
-          {occupied}<span class="text-wine-900/40">/{vinoteca.capacidad}</span>
+          {occupied}<span class="text-wine-900/70">/{vinoteca.capacidad}</span>
         </span>
       </div>
       <div
@@ -58,7 +58,7 @@ const tipo = `Rack ${vinoteca.filas}×${vinoteca.columnas}`;
 
   <!-- Mueble de madera: marco exterior + baldas apiladas -->
   <div
-    class="overflow-hidden rounded-2xl border-4 border-wood-800 bg-gradient-to-b from-wood-600 to-wood-800 p-3 shadow-xl sm:p-4"
+    class="mueble overflow-hidden rounded-2xl border-4 border-wood-800 bg-gradient-to-b from-wood-600 to-wood-800 p-3 shadow-xl sm:p-4"
   >
     <div class="space-y-2.5 sm:space-y-3">
       {

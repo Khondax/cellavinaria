@@ -1,5 +1,13 @@
-import { useMemo, useState, useEffect } from 'preact/hooks';
+import type { ComponentChildren } from 'preact';
+import { useMemo, useState, useEffect, useRef } from 'preact/hooks';
 import { VARIEDAD_META, formatPrecio, formatFechaToma, type Variedad } from '../lib/wine';
+import {
+  cantidad,
+  contarBotellas,
+  formatPosiciones,
+  normalizar,
+  type Ubicacion,
+} from '../lib/bodega';
 import MiniRack from './MiniRack';
 
 export interface WineItem {
@@ -15,10 +23,7 @@ export interface WineItem {
   puntuacion: number | null;
   fechaInicio: number;
   fechaFin: number;
-  vinotecaId: string;
-  posicion: number;
-  fila: number;
-  columna: number;
+  ubicaciones: Ubicacion[];
   imagen: string | null;
 }
 
@@ -44,6 +49,8 @@ interface Filters {
   bodega: string[];
   vinoteca: string[];
   anio: number | null;
+  /** Toda la biblioteca, no solo lo que hay en bodega */
+  todos: boolean;
 }
 
 const uniq = (arr: string[]) => [...new Set(arr)].sort((a, b) => a.localeCompare(b, 'es'));
@@ -70,21 +77,27 @@ export default function WineExplorer({ wines, vinotecas }: Props) {
     bodega: [],
     vinoteca: [],
     anio: null,
+    todos: false,
   };
 
   const [filters, setFilters] = useState<Filters>(defaults);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [masAbierto, setMasAbierto] = useState(false);
 
-  // Opciones disponibles derivadas de los datos
+  const enBodega = useMemo(() => wines.filter((w) => w.ubicaciones.length > 0), [wines]);
+  const visibles = filters.todos ? wines : enBodega;
+
+  // Opciones de los vinos visibles, más las ya elegidas para poder quitarlas siempre
   const options = useMemo(
     () => ({
-      tipoUva: uniq(wines.flatMap((w) => w.uvas)),
-      region: uniq(wines.map((w) => w.region)),
-      pais: uniq(wines.map((w) => w.pais)),
-      bodega: uniq(wines.map((w) => w.bodega)),
-      variedad: uniq(wines.map((w) => w.variedad)),
+      tipoUva: uniq([...visibles.flatMap((w) => w.uvas), ...filters.tipoUva]),
+      region: uniq([...visibles.map((w) => w.region), ...filters.region]),
+      pais: uniq([...visibles.map((w) => w.pais), ...filters.pais]),
+      bodega: uniq([...visibles.map((w) => w.bodega), ...filters.bodega]),
+      variedad: uniq([...visibles.map((w) => w.variedad), ...filters.variedad]),
       vinoteca: vinotecas.map((v) => v.id),
     }),
-    [wines, vinotecas],
+    [visibles, vinotecas, filters],
   );
 
   // Inicializar desde la URL (una sola vez)
@@ -101,14 +114,17 @@ export default function WineExplorer({ wines, vinotecas }: Props) {
       pais: csv('pais'),
       bodega: csv('bodega'),
       vinoteca: csv('vinoteca'),
-      anio: p.get('anio') ? Number(p.get('anio')) : null,
+      anio: Number(p.get('anio')) || null,
+      todos: p.get('ver') === 'todos',
     }));
+    setMasAbierto(['uva', 'region', 'pais', 'bodega'].some((k) => csv(k).length > 0));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sincronizar filtros → URL
+  // Sincronizar filtros → URL, y guardarlos para el «Volver al listado» de las fichas
   useEffect(() => {
     const p = new URLSearchParams();
+    if (filters.todos) p.set('ver', 'todos');
     if (filters.q) p.set('q', filters.q);
     if (filters.tipoUva.length) p.set('uva', filters.tipoUva.join(','));
     if (filters.variedad.length) p.set('variedad', filters.variedad.join(','));
@@ -120,6 +136,7 @@ export default function WineExplorer({ wines, vinotecas }: Props) {
     const qs = p.toString();
     const url = qs ? `?${qs}` : window.location.pathname;
     window.history.replaceState(null, '', url);
+    sessionStorage.setItem('vinos:query', qs);
   }, [filters]);
 
   const toggle = (key: keyof Filters, value: string) =>
@@ -131,13 +148,29 @@ export default function WineExplorer({ wines, vinotecas }: Props) {
       };
     });
 
-  const reset = () => setFilters(defaults);
+  const buscarRef = useRef<HTMLInputElement>(null);
+  const filtrosRef = useRef<HTMLButtonElement>(null);
+  const resultadosRef = useRef<HTMLElement>(null);
 
-  const filtered = useMemo(() => {
-    const q = filters.q.trim().toLowerCase();
+  /** Quita los filtros sin cambiar de vista y deja el foco en el buscador (o en «Filtros» si está plegado). */
+  const reset = () => {
+    setFilters((f) => ({ ...defaults, todos: f.todos }));
+    setMasAbierto(false);
+    const buscarVisible = buscarRef.current?.offsetParent != null;
+    (buscarVisible ? buscarRef : filtrosRef).current?.focus();
+  };
+
+  const verResultados = () => {
+    setPanelOpen(false);
+    // Tras el render, para que el desplazamiento cuente con el panel ya plegado
+    requestAnimationFrame(() => resultadosRef.current?.focus());
+  };
+
+  const coincidentes = useMemo(() => {
+    const q = normalizar(filters.q.trim());
     return wines.filter((w) => {
       if (q) {
-        const hay = `${w.nombre} ${w.bodega} ${w.tipoUva} ${w.region} ${w.pais}`.toLowerCase();
+        const hay = normalizar(`${w.nombre} ${w.bodega} ${w.tipoUva} ${w.region} ${w.pais}`);
         if (!hay.includes(q)) return false;
       }
       if (filters.tipoUva.length && !w.uvas.some((u) => filters.tipoUva.includes(u)))
@@ -146,42 +179,58 @@ export default function WineExplorer({ wines, vinotecas }: Props) {
       if (filters.region.length && !filters.region.includes(w.region)) return false;
       if (filters.pais.length && !filters.pais.includes(w.pais)) return false;
       if (filters.bodega.length && !filters.bodega.includes(w.bodega)) return false;
-      if (filters.vinoteca.length && !filters.vinoteca.includes(w.vinotecaId)) return false;
+      if (
+        filters.vinoteca.length &&
+        !w.ubicaciones.some((u) => filters.vinoteca.includes(u.vinotecaId))
+      )
+        return false;
       if (filters.anio != null && !(w.fechaInicio <= filters.anio && filters.anio <= w.fechaFin))
         return false;
       return true;
     });
-  }, [wines, filters, vinotecaById]);
+  }, [wines, filters]);
 
-  const activeCount =
-    (filters.q ? 1 : 0) +
+  const filtered = filters.todos
+    ? coincidentes
+    : coincidentes.filter((w) => w.ubicaciones.length > 0);
+  const botellas = contarBotellas(
+    filtered.flatMap((w) => w.ubicaciones),
+    filters.vinoteca,
+  );
+  const recuento = `${cantidad(filtered.length, 'vino')} · ${cantidad(botellas, 'botella')}${
+    filters.todos ? ' en bodega' : ''
+  }`;
+
+  const masActivos =
     filters.tipoUva.length +
-    filters.variedad.length +
     filters.region.length +
     filters.pais.length +
-    filters.bodega.length +
+    filters.bodega.length;
+  const activeCount =
+    (filters.q ? 1 : 0) +
+    masActivos +
+    filters.variedad.length +
     filters.vinoteca.length +
     (filters.anio != null ? 1 : 0);
-
-  const [panelOpen, setPanelOpen] = useState(false);
 
   return (
     <div class="lg:grid lg:grid-cols-[19rem_1fr] lg:gap-8">
       {/* Botón filtros (móvil) */}
       <div class="mb-4 flex items-center justify-between lg:hidden">
         <button
+          ref={filtrosRef}
           type="button"
           onClick={() => setPanelOpen((o) => !o)}
           aria-expanded={panelOpen}
-          class="inline-flex items-center gap-2 rounded-full border border-wine-200 bg-white px-4 py-2 text-sm font-medium text-wine-800 shadow-sm"
+          class="inline-flex min-h-11 items-center gap-2 rounded-full border border-wine-200 bg-white px-5 text-sm font-medium text-wine-800 shadow-sm"
         >
           Filtros
           {activeCount > 0 && (
             <span class="rounded-full bg-wine-700 px-2 text-xs text-cream-50">{activeCount}</span>
           )}
         </button>
-        <p class="text-sm text-wine-900/60" aria-live="polite">
-          {filtered.length} {filtered.length === 1 ? 'vino' : 'vinos'}
+        <p class="text-sm text-wine-900/70" aria-live="polite">
+          {recuento}
         </p>
       </div>
 
@@ -197,7 +246,7 @@ export default function WineExplorer({ wines, vinotecas }: Props) {
               <button
                 type="button"
                 onClick={reset}
-                class="text-xs font-medium text-wine-600 underline underline-offset-2 hover:text-wine-800"
+                class="min-h-11 px-2 text-xs font-medium text-wine-600 underline lg:min-h-0 underline-offset-2 hover:text-wine-800"
               >
                 Limpiar ({activeCount})
               </button>
@@ -210,12 +259,13 @@ export default function WineExplorer({ wines, vinotecas }: Props) {
               Buscar
             </label>
             <input
+              ref={buscarRef}
               id="q"
               type="search"
               value={filters.q}
               onInput={(e) => setFilters((f) => ({ ...f, q: (e.target as HTMLInputElement).value }))}
               placeholder="Nombre, bodega, uva…"
-              class="w-full rounded-lg border border-cream-300 bg-cream-50 px-3 py-2 text-sm text-wine-950 placeholder:text-wine-900/40 focus:border-wine-400 focus:ring-2 focus:ring-wine-500/30 focus:outline-none"
+              class="min-h-11 w-full rounded-lg border border-wine-900/60 bg-cream-50 px-3 py-2 text-base text-wine-950 lg:min-h-0 lg:text-sm placeholder:text-wine-900/70"
             />
           </div>
 
@@ -225,35 +275,6 @@ export default function WineExplorer({ wines, vinotecas }: Props) {
             selected={filters.variedad}
             onToggle={(v) => toggle('variedad', v)}
             renderLabel={(v) => VARIEDAD_META[v as Variedad]?.label ?? v}
-          />
-
-          <ChipGroup
-            label="Tipo de uva"
-            options={options.tipoUva}
-            selected={filters.tipoUva}
-            onToggle={(v) => toggle('tipoUva', v)}
-            capitalize
-          />
-
-          <ChipGroup
-            label="Región"
-            options={options.region}
-            selected={filters.region}
-            onToggle={(v) => toggle('region', v)}
-          />
-
-          <ChipGroup
-            label="País"
-            options={options.pais}
-            selected={filters.pais}
-            onToggle={(v) => toggle('pais', v)}
-          />
-
-          <ChipGroup
-            label="Bodega"
-            options={options.bodega}
-            selected={filters.bodega}
-            onToggle={(v) => toggle('bodega', v)}
           />
 
           <ChipGroup
@@ -267,7 +288,7 @@ export default function WineExplorer({ wines, vinotecas }: Props) {
           {/* Fecha de toma */}
           <div>
             <label for="anio" class="mb-1 block text-sm font-medium text-wine-900/80">
-              Fecha de toma ideal
+              Año de consumo
             </label>
             <select
               id="anio"
@@ -276,7 +297,7 @@ export default function WineExplorer({ wines, vinotecas }: Props) {
                 const v = (e.target as HTMLSelectElement).value;
                 setFilters((f) => ({ ...f, anio: v ? Number(v) : null }));
               }}
-              class="w-full rounded-lg border border-cream-300 bg-cream-50 px-3 py-2 text-sm text-wine-950 focus:border-wine-400 focus:ring-2 focus:ring-wine-500/30 focus:outline-none"
+              class="min-h-11 w-full rounded-lg border border-wine-900/60 bg-cream-50 px-3 py-2 text-base text-wine-950 lg:min-h-0 lg:text-sm"
             >
               <option value="">Cualquier año</option>
               {Array.from(
@@ -289,31 +310,132 @@ export default function WineExplorer({ wines, vinotecas }: Props) {
               ))}
             </select>
           </div>
+
+          <details
+            open={masAbierto}
+            onToggle={(e) => setMasAbierto(e.currentTarget.open)}
+            class="border-t border-cream-300 pt-3 lg:mb-0"
+          >
+            <summary class="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium text-wine-800 lg:min-h-8">
+              <span aria-hidden="true" class={`transition-transform ${masAbierto ? 'rotate-90' : ''}`}>
+                ›
+              </span>
+              Más filtros
+              {masActivos > 0 && (
+                <span class="rounded-full bg-wine-700 px-2 text-xs text-cream-50">{masActivos}</span>
+              )}
+            </summary>
+            <div class="mt-3 space-y-5">
+            <ChipGroup
+              label="Tipo de uva"
+              options={options.tipoUva}
+              selected={filters.tipoUva}
+              onToggle={(v) => toggle('tipoUva', v)}
+              capitalize
+            />
+  
+            <ChipGroup
+              label="Región"
+              options={options.region}
+              selected={filters.region}
+              onToggle={(v) => toggle('region', v)}
+            />
+  
+            <ChipGroup
+              label="País"
+              options={options.pais}
+              selected={filters.pais}
+              onToggle={(v) => toggle('pais', v)}
+            />
+  
+            <ChipGroup
+              label="Bodega"
+              options={options.bodega}
+              selected={filters.bodega}
+              onToggle={(v) => toggle('bodega', v)}
+            />
+            </div>
+          </details>
+
+          <button
+            type="button"
+            onClick={verResultados}
+            class="min-h-11 w-full rounded-full bg-wine-700 px-4 text-sm font-semibold text-cream-50 hover:bg-wine-800 lg:hidden"
+          >
+            Ver {cantidad(filtered.length, 'vino')}
+          </button>
         </div>
       </aside>
 
       {/* Resultados */}
-      <section>
-        <p class="mb-4 hidden text-sm text-wine-900/60 lg:block" aria-live="polite">
-          {filtered.length} {filtered.length === 1 ? 'vino encontrado' : 'vinos encontrados'}
-        </p>
+      <section
+        ref={resultadosRef}
+        tabIndex={-1}
+        aria-label="Resultados"
+        class="scroll-mt-28 focus:outline-none"
+      >
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label="Vinos que se muestran"
+            class="inline-flex rounded-full border border-cream-400 bg-white/70 p-1"
+          >
+            {[
+              { label: 'En bodega', total: enBodega.length, todos: false },
+              { label: 'Todos', total: wines.length, todos: true },
+            ].map(({ label, total, todos }) => (
+              <button
+                key={label}
+                type="button"
+                aria-pressed={filters.todos === todos}
+                onClick={() => setFilters((f) => ({ ...f, todos }))}
+                class={`min-h-11 rounded-full px-4 text-sm font-medium transition-colors lg:min-h-9 ${
+                  filters.todos === todos
+                    ? 'bg-wine-700 text-cream-50'
+                    : 'text-wine-900/80 hover:text-wine-700'
+                }`}
+              >
+                {label} ({total})
+              </button>
+            ))}
+          </div>
+          <p class="hidden text-sm text-wine-900/70 lg:block" aria-live="polite">
+            {recuento}
+          </p>
+        </div>
 
         {filtered.length > 0 ? (
-          <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
             {filtered.map((w) => (
-              <WineCardView key={`${w.vinotecaId}-${w.posicion}`} wine={w} vinoteca={vinotecaById[w.vinotecaId]} />
+              <WineCardView key={w.id} wine={w} vinotecaById={vinotecaById} />
             ))}
           </div>
         ) : (
-          <div class="rounded-2xl border border-dashed border-cream-300 bg-white/50 py-16 text-center">
-            <p class="text-lg text-wine-900/60">Ningún vino coincide con los filtros.</p>
-            <button
-              type="button"
-              onClick={reset}
-              class="mt-3 rounded-full bg-wine-700 px-4 py-2 text-sm font-medium text-cream-50 hover:bg-wine-800"
-            >
-              Limpiar filtros
-            </button>
+          <div class="rounded-2xl border border-dashed border-cream-400 bg-white/50 px-4 py-16 text-center">
+            <p class="text-lg text-wine-900/70">
+              Ningún vino{filters.todos ? '' : ' en bodega'} coincide con los filtros.
+            </p>
+            <div class="mt-4 flex flex-wrap justify-center gap-3">
+              {coincidentes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilters((f) => ({ ...f, todos: true }));
+                    resultadosRef.current?.focus();
+                  }}
+                  class="min-h-11 rounded-full bg-wine-700 px-5 text-sm font-medium text-cream-50 hover:bg-wine-800"
+                >
+                  Ver {cantidad(coincidentes.length, 'vino')} en «Todos»
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={reset}
+                class="min-h-11 rounded-full border border-wine-700 px-5 text-sm font-medium text-wine-700 hover:bg-wine-50"
+              >
+                Limpiar filtros
+              </button>
+            </div>
           </div>
         )}
       </section>
@@ -346,10 +468,10 @@ function ChipGroup({ label, options, selected, onToggle, renderLabel, capitalize
               type="button"
               aria-pressed={on}
               onClick={() => onToggle(opt)}
-              class={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+              class={`min-h-11 rounded-full border px-4 text-sm font-medium transition-colors lg:min-h-8 lg:px-3 lg:text-xs ${
                 on
                   ? 'border-wine-700 bg-wine-700 text-cream-50'
-                  : 'border-cream-300 bg-cream-50 text-wine-900/70 hover:border-wine-300 hover:text-wine-800'
+                  : 'border-cream-300 bg-cream-50 text-wine-900/80 hover:border-wine-300 hover:text-wine-800'
               } ${capitalize ? 'capitalize' : ''}`}
             >
               {renderLabel ? renderLabel(opt) : opt}
@@ -361,12 +483,20 @@ function ChipGroup({ label, options, selected, onToggle, renderLabel, capitalize
   );
 }
 
-function WineCardView({ wine, vinoteca }: { wine: WineItem; vinoteca?: VinotecaMeta }) {
+interface WineCardProps {
+  wine: WineItem;
+  vinotecaById: Record<string, VinotecaMeta>;
+}
+
+function WineCardView({ wine, vinotecaById }: WineCardProps) {
   const meta = VARIEDAD_META[wine.variedad] ?? VARIEDAD_META.otro;
+  const botellas = contarBotellas(wine.ubicaciones);
   return (
     <a
       href={`/vinos/${wine.id}`}
-      aria-label={`Ver ficha de ${wine.nombre}`}
+      aria-label={`Ver ficha de ${wine.nombre}, ${
+        botellas > 0 ? cantidad(botellas, 'botella') : 'no está en bodega'
+      }`}
       class="reveal flex flex-col overflow-hidden rounded-2xl border border-cream-300 bg-white/80 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-lg"
     >
       {/* Cabecera con foto o botella */}
@@ -384,71 +514,77 @@ function WineCardView({ wine, vinoteca }: { wine: WineItem; vinoteca?: VinotecaM
           )}
         </div>
         <div class="min-w-0 flex-1">
-          <span
-            class={`mb-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${meta.badge}`}
-          >
-            <span class={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
-            {meta.label}
-          </span>
+          <div class="mb-1.5 flex items-center justify-between gap-2">
+            <span
+              class={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${meta.badge}`}
+            >
+              <span class={`h-1.5 w-1.5 rounded-full ${meta.dot}`} />
+              {meta.label}
+            </span>
+            {botellas > 0 && (
+              <span class="text-sm font-semibold text-wine-800">{cantidad(botellas, 'botella')}</span>
+            )}
+          </div>
           <h3 class="font-display text-lg font-semibold leading-tight text-wine-900">
             {wine.nombre}
           </h3>
-          <p class="truncate text-sm text-wine-900/60">{wine.bodega}</p>
+          <p class="truncate text-sm text-wine-900/70">{wine.bodega}</p>
         </div>
       </div>
 
-      {/* Cuerpo */}
-      <div class="flex flex-1 flex-col gap-3 p-5">
-        <dl class="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-          <div>
-            <dt class="text-xs uppercase tracking-wide text-wine-900/45">Uva</dt>
-            <dd class="capitalize text-wine-900/85">{wine.tipoUva}</dd>
-          </div>
-          <div>
-            <dt class="text-xs uppercase tracking-wide text-wine-900/45">Origen</dt>
-            <dd class="text-wine-900/85">
-              {wine.region}, {wine.pais}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-xs uppercase tracking-wide text-wine-900/45">Consumo</dt>
-            <dd class="tabular-nums text-wine-900/85">
-              {formatFechaToma({ inicio: wine.fechaInicio, fin: wine.fechaFin })}
-            </dd>
-          </div>
-          <div>
-            <dt class="text-xs uppercase tracking-wide text-wine-900/45">Puntuación</dt>
-            <dd class="font-semibold text-gold-600">
-              {wine.puntuacion != null ? `★ ${wine.puntuacion}/10` : '—'}
-            </dd>
-          </div>
-        </dl>
+      <dl class="grid grid-cols-2 gap-x-3 gap-y-2 p-5 text-sm">
+        <Dato label="Uva" class="col-span-2 capitalize">
+          {wine.tipoUva}
+        </Dato>
+        <Dato label="Origen">
+          {wine.region}, {wine.pais}
+        </Dato>
+        <Dato label="Consumo" class="tabular-nums">
+          {formatFechaToma({ inicio: wine.fechaInicio, fin: wine.fechaFin })}
+        </Dato>
+        {wine.puntuacion != null && <Dato label="Puntuación">★ {wine.puntuacion}/10</Dato>}
+        {wine.precio != null && <Dato label="Precio">{formatPrecio(wine.precio)}</Dato>}
+      </dl>
 
-        <div class="mt-auto flex items-end justify-between gap-3 border-t border-cream-200 pt-3">
-          <div class="min-w-0">
-            <p class="text-xs uppercase tracking-wide text-wine-900/45">Ubicación</p>
-            <p class="truncate text-sm font-medium text-wine-800">
-              {vinoteca?.nombre ?? wine.vinotecaId}
-            </p>
-            <p class="text-xs text-wine-900/55">
-              Fila {wine.fila}, Columna {wine.columna} · Pos. {wine.posicion}
-            </p>
-          </div>
-          <span class="whitespace-nowrap font-display text-xl font-semibold text-wine-700">
-            {wine.precio != null ? formatPrecio(wine.precio) : '—'}
-          </span>
-        </div>
-
-        {vinoteca && (
-          <div class="mt-1">
-            <MiniRack
-              layout={vinoteca.layout}
-              posicion={wine.posicion}
-              columnas={vinoteca.columnas}
-            />
-          </div>
+      {/* Ubicación: ocupa el alto sobrante para que la fila de tarjetas quede pareja */}
+      <div class="flex flex-1 flex-col justify-center gap-4 border-t border-cream-200 bg-cream-50 px-5 py-4">
+        {wine.ubicaciones.length === 0 && (
+          <p class="text-sm text-wine-900/70">No está en bodega</p>
         )}
+        {wine.ubicaciones.map(({ vinotecaId, posiciones }) => {
+          const vinoteca = vinotecaById[vinotecaId];
+          return (
+            <div key={vinotecaId} class="flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <p class="text-sm font-medium text-wine-800">{vinoteca.nombre}</p>
+                <p class="text-xs text-wine-900/70">{formatPosiciones(posiciones)}</p>
+              </div>
+              <div class="w-[72px] flex-shrink-0">
+                <MiniRack
+                  layout={vinoteca.layout}
+                  posiciones={posiciones}
+                  columnas={vinoteca.columnas}
+                />
+              </div>
+            </div>
+          );
+        })}
       </div>
     </a>
+  );
+}
+
+interface DatoProps {
+  label: string;
+  class?: string;
+  children: ComponentChildren;
+}
+
+function Dato({ label, class: className = '', children }: DatoProps) {
+  return (
+    <div class={className}>
+      <dt class="text-xs uppercase tracking-wide text-wine-900/70">{label}</dt>
+      <dd class="text-wine-900/85">{children}</dd>
+    </div>
   );
 }

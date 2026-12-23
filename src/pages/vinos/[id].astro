@@ -7,7 +7,7 @@ import MiniRack from '../../components/MiniRack';
 import { vinotecas, getRowCol } from '../../data/vinotecas';
 import { inventory } from '../../data/inventory';
 import { variedadMeta, formatPrecio, formatFechaToma } from '../../lib/wine';
-import type { VinotecaId } from '../../data/inventory';
+import { agruparPorVino, cantidad, contarBotellas } from '../../lib/bodega';
 
 export async function getStaticPaths() {
   const wines = await getCollection('wines');
@@ -19,32 +19,8 @@ const { Content } = await render(wine);
 const meta = variedadMeta(wine.data.variedad);
 const hasResena = Boolean(wine.body && wine.body.trim());
 
-// Ubicaciones en las vinotecas (un mismo vino puede estar en varias posiciones)
-interface Loc {
-  nombre: string;
-  posicion: number;
-  fila: number;
-  columna: number;
-  columnas: number;
-  layout: number[][];
-}
-const locations: Loc[] = [];
-for (const vid of Object.keys(inventory) as VinotecaId[]) {
-  for (const [pos, slug] of Object.entries(inventory[vid])) {
-    if (slug === wine.id) {
-      const v = vinotecas[vid];
-      const { fila, columna } = getRowCol(Number(pos), v);
-      locations.push({
-        nombre: v.nombre,
-        posicion: Number(pos),
-        fila,
-        columna,
-        columnas: v.columnas,
-        layout: v.layout,
-      });
-    }
-  }
-}
+const ubicaciones = agruparPorVino(inventory).get(wine.id) ?? [];
+const botellas = contarBotellas(ubicaciones);
 ---
 
 <BaseLayout
@@ -54,7 +30,8 @@ for (const vid of Object.keys(inventory) as VinotecaId[]) {
   <div class="mx-auto max-w-4xl px-4 py-10 sm:px-6">
     <a
       href="/vinos"
-      class="mb-6 inline-flex items-center gap-1 text-sm font-medium text-wine-700 hover:text-wine-900"
+      data-volver
+      class="mb-6 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-wine-700 hover:text-wine-900"
     >
       <span aria-hidden="true">←</span> Volver al listado
     </a>
@@ -90,65 +67,89 @@ for (const vid of Object.keys(inventory) as VinotecaId[]) {
           <h1 class="font-display text-4xl font-semibold leading-tight text-wine-900">
             {wine.data.nombre}
           </h1>
-          <p class="mt-1 text-lg text-wine-900/60">{wine.data.bodega}</p>
+          <p class="mt-1 text-lg text-wine-900/70">{wine.data.bodega}</p>
 
           <dl class="mt-6 grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
             <div>
-              <dt class="text-xs uppercase tracking-wide text-wine-900/45">Uva</dt>
+              <dt class="text-xs uppercase tracking-wide text-wine-900/70">Uva</dt>
               <dd class="capitalize text-wine-900/85">{wine.data.tipoUva}</dd>
             </div>
             <div>
-              <dt class="text-xs uppercase tracking-wide text-wine-900/45">Origen</dt>
+              <dt class="text-xs uppercase tracking-wide text-wine-900/70">Origen</dt>
               <dd class="text-wine-900/85">{wine.data.region}, {wine.data.pais}</dd>
             </div>
             <div>
-              <dt class="text-xs uppercase tracking-wide text-wine-900/45">
+              <dt class="text-xs uppercase tracking-wide text-wine-900/70">
                 Ventana de consumo
               </dt>
               <dd class="tabular-nums text-wine-900/85">
                 {formatFechaToma(wine.data.fechaToma)}
               </dd>
             </div>
-            <div>
-              <dt class="text-xs uppercase tracking-wide text-wine-900/45">Puntuación</dt>
-              <dd class="font-semibold text-gold-600">
-                {wine.data.puntuacion != null ? `★ ${wine.data.puntuacion}/10` : '—'}
-              </dd>
-            </div>
+            {
+              wine.data.puntuacion != null && (
+                <div>
+                  <dt class="text-xs uppercase tracking-wide text-wine-900/70">Puntuación</dt>
+                  <dd class="font-semibold text-gold-600">★ {wine.data.puntuacion}/10</dd>
+                </div>
+              )
+            }
+            {
+              wine.data.precio != null && (
+                <div>
+                  <dt class="text-xs uppercase tracking-wide text-wine-900/70">Precio</dt>
+                  <dd class="font-semibold text-wine-900/85">{formatPrecio(wine.data.precio)}</dd>
+                </div>
+              )
+            }
           </dl>
-
-          <p class="mt-6 font-display text-3xl font-semibold text-wine-700">
-            {wine.data.precio != null ? formatPrecio(wine.data.precio) : '—'}
-          </p>
         </div>
       </div>
 
       <!-- Ubicación -->
-      {
-        locations.length > 0 && (
-          <section class="mt-10 border-t border-cream-300 pt-6">
-            <h2 class="mb-4 font-display text-xl font-semibold text-wine-800">
-              Ubicación en bodega
-            </h2>
-            <div class="flex flex-wrap gap-5">
-              {locations.map((loc) => (
-                <div class="flex items-center gap-4 rounded-xl border border-cream-300 bg-white/70 p-4">
-                  <div class="w-24">
-                    <MiniRack layout={loc.layout} posicion={loc.posicion} columnas={loc.columnas} />
-                  </div>
-                  <div class="text-sm">
-                    <p class="font-medium text-wine-800">{loc.nombre}</p>
-                    <p class="text-wine-900/60">
-                      Fila {loc.fila}, Columna {loc.columna}
-                    </p>
-                    <p class="text-xs text-wine-900/45">Posición {loc.posicion}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )
-      }
+      <section class="mt-10 border-t border-cream-300 pt-6">
+        <h2 class="mb-4 font-display text-xl font-semibold text-wine-800">
+          Ubicación en bodega
+        </h2>
+        {
+          botellas === 0 ? (
+            <p class="text-wine-900/70">No está en bodega.</p>
+          ) : (
+            <>
+              <p class="mb-4 font-medium text-wine-800">{cantidad(botellas, 'botella')}</p>
+              <div class="flex flex-wrap gap-5">
+                {ubicaciones.map(({ vinotecaId, posiciones }) => {
+                  const vinoteca = vinotecas[vinotecaId];
+                  return (
+                    <div class="flex items-center gap-4 rounded-xl border border-cream-300 bg-white/70 p-4">
+                      <div class="w-24">
+                        <MiniRack
+                          layout={vinoteca.layout}
+                          posiciones={posiciones}
+                          columnas={vinoteca.columnas}
+                        />
+                      </div>
+                      <div class="text-sm">
+                        <p class="font-medium text-wine-800">{vinoteca.nombre}</p>
+                        <ul>
+                          {posiciones.map((posicion) => {
+                            const { fila, columna } = getRowCol(posicion, vinoteca);
+                            return (
+                              <li class="text-wine-900/70">
+                                Posición {posicion}: fila {fila}, columna {columna}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )
+        }
+      </section>
 
       <!-- Reseña / notas de cata -->
       <section class="mt-10 border-t border-cream-300 pt-6">
@@ -159,10 +160,17 @@ for (const vid of Object.keys(inventory) as VinotecaId[]) {
               <Content />
             </div>
           ) : (
-            <p class="text-wine-900/50 italic">Sin notas de cata todavía.</p>
+            <p class="text-wine-900/70 italic">Sin notas de cata todavía.</p>
           )
         }
       </section>
     </article>
   </div>
 </BaseLayout>
+
+<script>
+  // Vuelve al listado con los filtros que tenía en esta sesión
+  const query = sessionStorage.getItem('vinos:query');
+  const volver = document.querySelector<HTMLAnchorElement>('[data-volver]');
+  if (query && volver) volver.search = query;
+</script>

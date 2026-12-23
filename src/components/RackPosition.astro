@@ -26,12 +26,14 @@ const titleText = wine
   wine && meta ? (
     <a
       href={`/vinos/${wine.id}`}
-      class="group relative block aspect-square rounded-lg border border-cream-300 bg-gradient-to-b from-white to-cream-100 p-1 shadow-md ring-1 ring-black/5 transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-lg"
+      class="celda relative block scroll-mt-48 aspect-square rounded-lg border border-cream-300 bg-gradient-to-b from-white to-cream-100 p-1 shadow-md ring-1 ring-black/5 transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-lg"
       aria-label={`Ver ficha de ${wine.data.nombre}`}
       title={titleText}
       data-wine-slug={wine.id}
       data-posicion={posicion}
       data-vinoteca={vinotecaId}
+      data-inicio={wine.data.fechaToma.inicio}
+      data-fin={wine.data.fechaToma.fin}
     >
       {/* Compacta (móvil, < 810px): solo la botella + nº de posición */}
       <div class="flex h-full w-full items-center justify-center min-[810px]:hidden">
@@ -44,7 +46,7 @@ const titleText = wine
         ) : (
           <BottleIcon class={`h-full w-auto ${meta.glass}`} />
         )}
-        <span class="absolute right-1 top-1 rounded bg-wine-800/70 px-1 text-[9px] font-semibold text-cream-50 tabular-nums">
+        <span class="numero absolute right-1 top-1 rounded bg-wine-800/70 px-1 text-[9px] font-semibold text-cream-50 tabular-nums">
           {posicion}
         </span>
       </div>
@@ -69,14 +71,14 @@ const titleText = wine
           )}
 
           <div class="flex h-full min-w-0 flex-1 flex-col justify-between py-1 text-left">
-            <p class="text-[13px] leading-tight text-wine-900/65">
+            <p class="text-[13px] leading-tight text-wine-900/70">
               {wine.data.bodega}
             </p>
             <span class="inline-flex items-center gap-1.5 text-[13px] font-semibold text-wine-900/75">
               <span class={`h-2.5 w-2.5 flex-shrink-0 rounded-full ${meta.dot}`} />
               {meta.label}
             </span>
-            <span class="text-[13px] font-medium text-wine-900/60 tabular-nums">
+            <span class="text-[13px] font-medium text-wine-900/70 tabular-nums">
               {formatFechaToma(wine.data.fechaToma)}
             </span>
           </div>
@@ -88,7 +90,51 @@ const titleText = wine
       class="flex aspect-square items-center justify-center rounded-lg bg-wood-950/50 shadow-[inset_0_2px_8px_rgba(0,0,0,0.55)] ring-1 ring-black/20"
       title={titleText}
     >
-      <span class="text-[11px] font-medium text-cream-100/30 tabular-nums">{posicion}</span>
+      <span class="text-[11px] font-medium text-cream-100/90 tabular-nums">{posicion}</span>
     </div>
   )
 }
+
+<style>
+  /* El control de año de la portada pone data-estado; sin él, la celda se ve normal */
+  .celda {
+    transition:
+      transform 0.2s,
+      background-color 0.2s,
+      box-shadow 0.2s;
+  }
+
+  .celda[data-estado='en-momento'] {
+    box-shadow: 0 0 1.1rem 0.1rem rgb(255 240 205 / 0.55);
+  }
+
+  .celda[data-estado='acaba'] {
+    box-shadow:
+      0 0 0 2px var(--color-wood-950),
+      0 0 0 5px var(--color-gold-300),
+      0 0 1.1rem 0.3rem rgb(255 240 205 / 0.55);
+  }
+
+  .celda[data-estado='acaba']:focus-visible {
+    outline-offset: 6px;
+  }
+
+  /* Atenuada: la tarjeta se funde con la madera, pero el texto sigue legible */
+  .celda:is([data-estado='pronto'], [data-estado='pasada']) {
+    border-color: transparent;
+    background: color-mix(in srgb, var(--color-cream-400) 45%, var(--color-wood-600));
+    box-shadow: none;
+  }
+
+  .celda:is([data-estado='pronto'], [data-estado='pasada']) :global(:is(h3, p, span)) {
+    color: var(--color-wine-950);
+  }
+
+  .celda:is([data-estado='pronto'], [data-estado='pasada']) .numero {
+    background: var(--color-cream-400);
+  }
+
+  .celda:is([data-estado='pronto'], [data-estado='pasada']) :global(:is(img, svg)) {
+    opacity: 0.45;
+  }
+</style>
