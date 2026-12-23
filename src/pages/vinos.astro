@@ -1,41 +1,45 @@
 ---
+import { getCollection } from 'astro:content';
 import { getImage } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import WineExplorer from '../components/WineExplorer';
 import type { WineItem, VinotecaMeta } from '../components/WineExplorer';
-import { getWinesInInventory } from '../data/inventory';
-import { vinotecas, getRowCol } from '../data/vinotecas';
+import { inventory } from '../data/inventory';
+import { vinotecas } from '../data/vinotecas';
+import { agruparPorVino, cantidad, contarBotellas } from '../lib/bodega';
 import { parseUvas } from '../lib/wine';
 
-const winesInInventory = await getWinesInInventory();
+// Primero los que están en bodega, en el orden del mueble; después, el resto de la biblioteca.
+const ubicaciones = agruparPorVino(inventory);
+const orden = [...ubicaciones.keys()];
+const puesto = (id: string) => (ubicaciones.has(id) ? orden.indexOf(id) : orden.length);
+const biblioteca = (await getCollection('wines')).sort(
+  (a, b) => puesto(a.id) - puesto(b.id) || a.data.nombre.localeCompare(b.data.nombre, 'es'),
+);
 
 const wines: WineItem[] = await Promise.all(
-  winesInInventory.map(async ({ wine, vinoteca, posicion }) => {
-    const { fila, columna } = getRowCol(posicion, vinotecas[vinoteca]);
-    const imagen = wine.data.imagen
+  biblioteca.map(async (wine) => ({
+    id: wine.id,
+    nombre: wine.data.nombre,
+    tipoUva: wine.data.tipoUva,
+    uvas: parseUvas(wine.data.tipoUva),
+    variedad: wine.data.variedad,
+    bodega: wine.data.bodega,
+    region: wine.data.region,
+    pais: wine.data.pais,
+    precio: wine.data.precio ?? null,
+    puntuacion: wine.data.puntuacion ?? null,
+    fechaInicio: wine.data.fechaToma.inicio,
+    fechaFin: wine.data.fechaToma.fin,
+    ubicaciones: ubicaciones.get(wine.id) ?? [],
+    imagen: wine.data.imagen
       ? (await getImage({ src: wine.data.imagen, width: 320 })).src
-      : null;
-    return {
-      id: wine.id,
-      nombre: wine.data.nombre,
-      tipoUva: wine.data.tipoUva,
-      uvas: parseUvas(wine.data.tipoUva),
-      variedad: wine.data.variedad,
-      bodega: wine.data.bodega,
-      region: wine.data.region,
-      pais: wine.data.pais,
-      precio: wine.data.precio ?? null,
-      puntuacion: wine.data.puntuacion ?? null,
-      fechaInicio: wine.data.fechaToma.inicio,
-      fechaFin: wine.data.fechaToma.fin,
-      vinotecaId: vinoteca,
-      posicion,
-      fila,
-      columna,
-      imagen,
-    };
-  }),
+      : null,
+  })),
 );
+
+const enBodega = wines.filter((w) => w.ubicaciones.length > 0);
+const totalBotellas = contarBotellas(enBodega.flatMap((w) => w.ubicaciones));
 
 const vinotecasMeta: VinotecaMeta[] = Object.values(vinotecas).map((v) => ({
   id: v.id,
@@ -48,19 +52,20 @@ const vinotecasMeta: VinotecaMeta[] = Object.values(vinotecas).map((v) => ({
 
 <BaseLayout
   title="Listado de Vinos · Cella Vinaria"
-  description="Explora y filtra los vinos disponibles en tus vinotecas."
+  description="Explora y filtra los vinos de la bodega y de toda la biblioteca."
 >
   <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
     <header class="mb-8">
       <p class="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-gold-600">
-        Colección disponible
+        Colección
       </p>
       <h1 class="font-display text-4xl font-semibold text-wine-800 sm:text-5xl">
         Listado de Vinos
       </h1>
       <p class="mt-2 max-w-prose text-wine-900/60">
-        {wines.length} vinos actualmente en tus vinotecas. Filtra por variedad, origen,
-        precio, puntuación y ubicación.
+        En bodega hay {cantidad(totalBotellas, 'botella')} de {cantidad(enBodega.length, 'vino')};
+        la biblioteca reúne {cantidad(wines.length, 'vino')}. Filtra por variedad, vinoteca, año de
+        consumo, uva u origen.
       </p>
     </header>
 

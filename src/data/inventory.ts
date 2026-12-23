@@ -1,6 +1,3 @@
-import { getCollection } from 'astro:content';
-import type { CollectionEntry } from 'astro:content';
-
 export type VinotecaId = 'gran-canaria' | 'santander';
 
 export interface Inventory {
@@ -60,31 +57,3 @@ export const inventory: Inventory = {
     18: null,
   },
 };
-
-// Helper para obtener vinos en inventario
-export async function getWinesInInventory() {
-  const allWines = await getCollection('wines');
-  const wineMap = new Map(allWines.map(w => [w.id, w]));
-
-  const winesInInventory: Array<{
-    wine: CollectionEntry<'wines'>;
-    vinoteca: VinotecaId;
-    posicion: number;
-  }> = [];
-
-  for (const vinotecaId of Object.keys(inventory) as VinotecaId[]) {
-    for (const [posicion, wineSlug] of Object.entries(inventory[vinotecaId])) {
-      if (typeof wineSlug !== 'string') continue;
-      const wine = wineMap.get(wineSlug);
-      if (wine) {
-        winesInInventory.push({
-          wine,
-          vinoteca: vinotecaId,
-          posicion: Number(posicion),
-        });
-      }
-    }
-  }
-
-  return winesInInventory;
-}
