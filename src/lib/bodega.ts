@@ -49,3 +49,57 @@ export function formatPosiciones(posiciones: number[]): string {
   const lista = new Intl.ListFormat('es').format(posiciones.map(String));
   return `${posiciones.length === 1 ? 'Posición' : 'Posiciones'} ${lista}`;
 }
+
+/** Ventana de consumo de una botella, en años y con ambos extremos incluidos. */
+export interface Ventana {
+  inicio: number;
+  fin: number;
+}
+
+/** `acaba`: en su momento, pero su ventana termina ese año o el siguiente. */
+export type EstadoConsumo = 'pronto' | 'en-momento' | 'acaba' | 'pasada';
+
+/** Estado de una botella en un año dado. */
+export function estadoEnAnio({ inicio, fin }: Ventana, anio: number): EstadoConsumo {
+  if (anio < inicio) return 'pronto';
+  if (anio > fin) return 'pasada';
+  return fin <= anio + 1 ? 'acaba' : 'en-momento';
+}
+
+/** Describe el estado de una botella: «en su momento en 2026, solo hasta 2027». */
+export function describirEstado(ventana: Ventana, anio: number): string {
+  switch (estadoEnAnio(ventana, anio)) {
+    case 'pronto':
+      return `en ${anio} aún es pronto, empieza en ${ventana.inicio}`;
+    case 'pasada':
+      return `en ${anio} ya ha pasado, acababa en ${ventana.fin}`;
+    case 'acaba':
+      return `en su momento en ${anio}, solo hasta ${ventana.fin}`;
+    case 'en-momento':
+      return `en su momento en ${anio}, hasta ${ventana.fin}`;
+  }
+}
+
+/** Titular de la portada: cuántas botellas están en su momento en `anio` y cuáles se acaban. */
+export function titularDelAnio(ventanas: Ventana[], anio: number, anioActual: number): string {
+  const estados = ventanas.map((v) => estadoEnAnio(v, anio));
+  const acaban = ventanas.filter((_, i) => estados[i] === 'acaba');
+  const listas = estados.filter((e) => e === 'en-momento').length + acaban.length;
+
+  const futuro = anio > anioActual;
+  const sujeto = listas === 0 ? 'ninguna botella' : cantidad(listas, 'botella');
+  const verbo = futuro
+    ? listas > 1
+      ? 'estarán'
+      : 'estará'
+    : listas > 1
+      ? 'están'
+      : 'está';
+  const frase = `${futuro ? `En ${anio}, ${sujeto}` : sujeto.replace(/^n/, 'N')} ${verbo} en su momento`;
+  if (acaban.length === 0) return `${frase}.`;
+
+  const fines = [...new Set(acaban.map((v) => v.fin))].sort((a, b) => a - b).join(' o ');
+  return acaban.length === listas
+    ? `${frase}, pero solo hasta ${fines}.`
+    : `${frase}. ${acaban.length} de ellas, solo hasta ${fines}.`;
+}

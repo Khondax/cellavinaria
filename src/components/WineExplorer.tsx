@@ -265,7 +265,7 @@ export default function WineExplorer({ wines, vinotecas }: Props) {
               value={filters.q}
               onInput={(e) => setFilters((f) => ({ ...f, q: (e.target as HTMLInputElement).value }))}
               placeholder="Nombre, bodega, uva…"
-              class="min-h-11 w-full rounded-lg border border-wine-900/50 bg-cream-50 px-3 py-2 text-base text-wine-950 lg:min-h-0 lg:text-sm placeholder:text-wine-900/70"
+              class="min-h-11 w-full rounded-lg border border-wine-900/60 bg-cream-50 px-3 py-2 text-base text-wine-950 lg:min-h-0 lg:text-sm placeholder:text-wine-900/70"
             />
           </div>
 
@@ -297,7 +297,7 @@ export default function WineExplorer({ wines, vinotecas }: Props) {
                 const v = (e.target as HTMLSelectElement).value;
                 setFilters((f) => ({ ...f, anio: v ? Number(v) : null }));
               }}
-              class="min-h-11 w-full rounded-lg border border-wine-900/50 bg-cream-50 px-3 py-2 text-base text-wine-950 lg:min-h-0 lg:text-sm"
+              class="min-h-11 w-full rounded-lg border border-wine-900/60 bg-cream-50 px-3 py-2 text-base text-wine-950 lg:min-h-0 lg:text-sm"
             >
               <option value="">Cualquier año</option>
               {Array.from(

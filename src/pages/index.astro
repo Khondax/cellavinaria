@@ -18,24 +18,29 @@ const totalOcupadas = ids.reduce(
 >
   <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
     <!-- Hero -->
-    <header class="reveal mb-12">
-      <p class="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-gold-600">
-        Bodega personal
-      </p>
-      <h1
-        class="font-display text-5xl font-semibold leading-[1.05] text-wine-800 sm:text-6xl"
-      >
-        Mis Vinotecas
-      </h1>
-      <p class="mt-4 max-w-prose text-lg text-wine-900/70">
-        El estado actual de la colección, botella a botella. Pasa el cursor por cada
-        posición para ver el vino que la ocupa.
-      </p>
+    <header class="reveal mb-4 lg:flex lg:items-end lg:justify-between lg:gap-10">
+      <div>
+        <p class="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-gold-600">
+          Bodega personal
+        </p>
+        <h1
+          class="font-display text-5xl font-semibold leading-[1.05] text-wine-800 sm:text-6xl"
+        >
+          Mis Vinotecas
+        </h1>
+        <p
+          class="mt-4 min-h-14 max-w-xl text-balance font-display text-xl leading-7 text-wine-900 sm:min-h-16 sm:text-2xl sm:leading-8"
+          aria-live="polite"
+          data-tiempo="titular"
+        >
+        </p>
+        <p class="mt-2 text-wine-900/70">Toca una botella para ver su ficha.</p>
+      </div>
 
-      <div class="mt-6 flex flex-wrap items-center gap-3">
+      <div class="mt-6 flex flex-shrink-0 flex-wrap items-center gap-3 lg:flex-col lg:items-end">
         <a
           href="/vinos"
-          class="inline-flex items-center gap-2 rounded-full bg-wine-700 px-5 py-2.5 text-sm font-semibold text-cream-50 shadow-sm transition-colors hover:bg-wine-800"
+          class="inline-flex min-h-11 items-center gap-2 rounded-full bg-wine-700 px-5 text-sm font-semibold text-cream-50 shadow-sm transition-colors hover:bg-wine-800"
         >
           Explorar el listado con filtros
           <span aria-hidden="true">→</span>
@@ -49,6 +54,106 @@ const totalOcupadas = ids.reduce(
       </div>
     </header>
 
+    <!-- El mueble en el tiempo: queda fijo bajo la cabecera mientras se recorren las vinotecas -->
+    <div
+      class="sticky top-[var(--alto-cabecera,4rem)] z-30 mb-8 bg-cream-100 py-1 shadow-[0_0_0_100vmax_var(--color-cream-100)] [clip-path:inset(0_-100vmax)]"
+      data-tiempo="control"
+    >
+      <div class="flex items-center gap-4">
+        <label for="anio" class="flex items-baseline gap-2">
+          <span class="text-sm text-wine-900/70">Año</span>
+          <output
+            for="anio"
+            class="min-w-[4.5rem] font-display text-3xl font-semibold tabular-nums text-wine-800"
+            aria-hidden="true"
+            data-tiempo="anio"></output>
+        </label>
+        <input
+          id="anio"
+          type="range"
+          step="1"
+          autocomplete="off"
+          class="h-11 min-w-0 flex-1 cursor-pointer accent-wine-700 -outline-offset-4"
+        />
+        <span class="text-sm tabular-nums text-wine-900/70" data-tiempo="ultimo"></span>
+      </div>
+      <ul class="flex min-h-5 flex-wrap gap-x-4 gap-y-1 text-xs text-wine-900/80 sm:text-sm" data-tiempo="leyenda">
+        <li class="flex items-center gap-1.5">
+          <span class="h-3 w-3 rounded-sm border border-wood-800 bg-white"></span>
+          <span data-cuenta="en-momento"></span>
+        </li>
+        <li class="flex items-center gap-1.5">
+          <span class="h-3 w-3 rounded-sm border-2 border-gold-400 bg-white ring-1 ring-wood-950"></span>
+          <span data-cuenta="acaba"></span>
+        </li>
+        <li class="flex items-center gap-1.5">
+          <span class="h-3 w-3 rounded-sm bg-wood-600"></span>
+          <span data-cuenta="resto"></span>
+        </li>
+      </ul>
+    </div>
+    <noscript>
+      <style>
+        [data-tiempo] {
+          display: none;
+        }
+        main header {
+          margin-bottom: 3rem;
+        }
+      </style>
+    </noscript>
+
     {ids.map((id) => <VinotecaRackView vinotecaId={id} />)}
   </div>
 </BaseLayout>
+
+<script>
+  import { describirEstado, estadoEnAnio, titularDelAnio } from '../lib/bodega';
+
+  const parte = (nombre: string) => document.querySelector<HTMLElement>(`[data-tiempo="${nombre}"]`)!;
+  const cuenta = (nombre: string) => document.querySelector<HTMLElement>(`[data-cuenta="${nombre}"]`)!;
+
+  const anioActual = new Date().getFullYear();
+  const control = document.querySelector<HTMLInputElement>('#anio')!;
+  const botellas = [...document.querySelectorAll<HTMLElement>('[data-inicio]')].map((celda) => ({
+    celda,
+    etiqueta: celda.getAttribute('aria-label'),
+    ventana: { inicio: Number(celda.dataset.inicio), fin: Number(celda.dataset.fin) },
+  }));
+  const ventanas = botellas.map((b) => b.ventana);
+
+  function mostrar(anio: number) {
+    const total = { pronto: 0, 'en-momento': 0, acaba: 0, pasada: 0 };
+    for (const { celda, etiqueta, ventana } of botellas) {
+      const estado = estadoEnAnio(ventana, anio);
+      total[estado]++;
+      celda.dataset.estado = estado;
+      celda.setAttribute('aria-label', `${etiqueta}: ${describirEstado(ventana, anio)}`);
+    }
+    parte('anio').textContent = String(anio);
+    parte('titular').textContent = titularDelAnio(ventanas, anio, anioActual);
+    cuenta('en-momento').textContent = `En su momento: ${total['en-momento'] + total.acaba}`;
+    cuenta('acaba').textContent = `Acaban en ${anio} o ${anio + 1}: ${total.acaba}`;
+    cuenta('resto').textContent =
+      `Aún es pronto: ${total.pronto}` + (total.pasada ? ` · Ya pasadas: ${total.pasada}` : '');
+  }
+
+  if (botellas.length === 0) {
+    parte('control').hidden = true;
+    parte('titular').textContent = 'No hay ninguna botella en bodega.';
+  } else {
+    const ultimo = Math.max(anioActual, ...ventanas.map((v) => v.fin));
+    control.min = String(anioActual);
+    control.max = String(ultimo);
+    control.value = String(anioActual);
+    parte('ultimo').textContent = String(ultimo);
+    control.addEventListener('input', () => mostrar(control.valueAsNumber));
+    mostrar(anioActual);
+  }
+
+  // La cabecera ocupa una o dos líneas según el ancho; el control se fija justo debajo
+  const cabecera = document.querySelector<HTMLElement>('body > header')!;
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--alto-cabecera', `${cabecera.offsetHeight}px`);
+  }).observe(cabecera);
+</script>

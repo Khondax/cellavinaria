@@ -32,17 +32,18 @@ Gestión personal de bodega de vinos con **Astro 7 + Tailwind CSS + Preact**. Vi
 - ✅ **Vista de Vinotecas**: Visualización en grid de las vinotecas físicas (Gran Canaria 3x6, Santander 6x5)
 - ✅ **Gestión de Inventario**: Sistema de posiciones que mapea cada slot del rack a un vino específico
 - ✅ **Content Collections**: Biblioteca completa de vinos en MDX con validación Zod
-- ✅ **Vista de Lista**: Listado completo de vinos actualmente en vinotecas
+- ✅ **El mueble en el tiempo**: Control de año en la portada que ilumina las botellas en su ventana de consumo y marca en dorado las que acaban ese año o el siguiente
+- ✅ **Vista de Lista**: Una tarjeta por vino con sus botellas y posiciones, y conmutador «En bodega / Todos»
+- ✅ **Filtros Interactivos**: Búsqueda sin distinguir acentos, variedad, vinoteca, año de consumo, uva, región, país y bodega, reflejados en la URL
 - ✅ **Metadata SEO**: Open Graph, Twitter Card, metadatos completos
+- ✅ **Tests con Vitest**: Agrupación por vino, búsqueda y ventana de consumo
 - ✅ **Responsive Design**: Optimizado para mobile, tablet y desktop
 - ✅ **TypeScript strict mode**: Tipado fuerte en toda la aplicación
 
 ## 🚧 Próximas Mejoras
 
-- ⏳ **Filtros Interactivos**: Componentes Preact para filtrar por tipo de uva, variedad, región, precio, puntuación
 - ⏳ **Tooltips y Modal**: Hover con info básica + click para detalle completo
 - ⏳ **Imágenes de Botellas**: Integración de imágenes reales de vinos
-- ⏳ **Tests con Vitest**: Cobertura de utilidades, helpers y validaciones
 - ⏳ **Deploy a Vercel**: CI/CD automático con GitHub Actions
 
 ---
@@ -57,7 +58,8 @@ Dentro del proyecto de Astro se encuentran las siguientes carpetas y ficheros:
 │   ├── components/
 │   │   ├── RackPosition.astro         # Posición individual del rack (ocupada/vacía)
 │   │   ├── VinotecaRackView.astro     # Vista completa de vinoteca con grid
-│   │   └── WineCard.astro             # Tarjeta de vino para vista de lista
+│   │   ├── MiniRack.tsx               # Diagrama del rack con las posiciones de un vino
+│   │   └── WineExplorer.tsx           # Listado con filtros y tarjetas de vino
 │   ├── content/
 │   │   └── wines/                     # Colección de vinos (MDX) - Biblioteca completa
 │   ├── data/
@@ -65,9 +67,13 @@ Dentro del proyecto de Astro se encuentran las siguientes carpetas y ficheros:
 │   │   └── vinotecas.ts               # Configuración física de racks y helpers
 │   ├── layouts/
 │   │   └── BaseLayout.astro           # Layout base con SEO y navegación
+│   ├── lib/
+│   │   ├── bodega.ts                  # Agrupar por vino, búsqueda y ventana de consumo (con tests)
+│   │   └── wine.ts                    # Metadata visual y formato
 │   ├── pages/
-│   │   ├── index.astro                # Landing: Vista de vinotecas
-│   │   └── vinos.astro                # Vista de lista con filtros
+│   │   ├── index.astro                # Landing: Vista de vinotecas y control de año
+│   │   ├── vinos.astro                # Vista de lista con filtros
+│   │   └── vinos/[id].astro           # Ficha de un vino
 │   ├── types/
 │   │   └── wine.ts                    # TypeScript types (Wine, WineWithLocation, etc.)
 │   └── content.config.ts              # Schema Zod para colecciones
