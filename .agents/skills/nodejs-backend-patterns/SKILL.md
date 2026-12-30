@@ -633,7 +633,3 @@ Standardized `ApiResponse` helper with `success`, `error`, and `paginated` stati
 13. **Implement health checks**: For monitoring
 14. **Use compression**: Reduce response size
 15. **Monitor performance**: Use APM tools
-
-## Testing Patterns
-
-See `javascript-testing-patterns` skill for comprehensive testing guidance.

@@ -481,4 +481,4 @@ findNearbyButton.addEventListener('click', async () => {
 
 ## Project compatibility
 
-Follow this repository's `AGENTS.md`, `CLAUDE.md`, and the user's current request first. Adapt the workflow to tools that are actually available; never claim that an unavailable tool, agent, tracker, or check was used. Do not spawn subagents unless explicitly authorized. Do not add or run tests unless the user asks. Do not publish to an external service unless requested. Preserve project-specific privacy, security, and deployment constraints.
+Follow this repository's `AGENTS.md`, `CLAUDE.md`, and the user's current request first. Adapt the workflow to tools that are actually available; never claim that an unavailable tool, agent, tracker, or check was used. Do not spawn subagents unless explicitly authorized. Run the project's existing checks that fit the change; add new tests only when the user asks or this skill's workflow requires them. Do not publish to an external service unless requested. Preserve project-specific privacy, security, and deployment constraints.

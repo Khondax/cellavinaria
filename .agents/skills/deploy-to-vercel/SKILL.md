@@ -8,7 +8,7 @@ metadata:
 
 # Deploy to Vercel
 
-Deploy any project to Vercel. **Always deploy as preview** (not production) unless the user explicitly asks for production.
+Deploy any project to Vercel. **Always deploy as preview** (not production) unless the user explicitly asks for production. A push to the production branch is a production deploy.
 
 The goal is to get the user into the best long-term setup: their project linked to Vercel with git-push deploys. Every method below tries to move the user closer to that state.
 
@@ -56,26 +56,35 @@ Either file means the project is linked. Check for both.
 
 This is the ideal state. The project is linked and has git integration.
 
-1. **Ask the user before pushing.** Never push without explicit approval:
-   ```
-   This project is connected to Vercel via git. I can commit and push to
-   trigger a deployment. Want me to proceed?
-   ```
-
-2. **Commit and push:**
+1. **Find out what the push would deploy.** Compare the current branch with the production branch:
    ```bash
-   git add .
-   git commit -m "deploy: <description of changes>"
-   git push
+   git branch --show-current
+   git symbolic-ref --short refs/remotes/origin/HEAD   # default branch, usually the production branch
+   git status --short
    ```
-   Vercel automatically builds from the push. Non-production branches get preview deployments; the production branch (usually `main`) gets a production deployment.
+   Vercel builds every push: the production branch gets a **production** deployment, any other branch gets a preview. The production branch is set in the Vercel project settings and can differ from the default branch. If you cannot tell which one it is, treat the push as production.
 
-3. **Retrieve the preview URL.** If the CLI is authenticated:
+2. **Ask the user before pushing.** Never push without explicit approval. Name the branch, the target and the files:
+   ```
+   This project is connected to Vercel via git. I would commit <files> and push
+   to <branch>, which triggers a <preview | PRODUCTION> deployment.
+   Want me to proceed?
+   ```
+   If the current branch is the production branch and the user has not asked for production, create a branch for the preview first: `git switch -c <branch>`.
+
+3. **Commit and push** only the files that belong to the change:
+   ```bash
+   git add <files>
+   git commit -m "deploy: <description of changes>"
+   git push -u origin <branch>
+   ```
+
+4. **Retrieve the preview URL.** If the CLI is authenticated:
    ```bash
    sleep 5
    vercel ls --format json
    ```
-   The JSON output has a `deployments` array. Find the latest entry — its `url` field is the preview URL.
+   The JSON output has a `deployments` array. Find the latest entry — its `url` field is the deployment URL.
 
    If the CLI is not authenticated, tell the user to check the Vercel dashboard or the commit status checks on their git provider for the preview URL.
 

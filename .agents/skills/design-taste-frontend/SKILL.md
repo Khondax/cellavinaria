@@ -1,6 +1,6 @@
 ---
 name: design-taste-frontend
-description: tasteskill v2, the anti-slop frontend skill. Art direction for websites, distilled from a study of 247 curated gallery sites (One Page Love, Awwwards Sites of the Day). Deals researched directions (idea, composition, type, palette, photographs, section blueprints) from a library, enforces a strict no-slop house style with a real-browser inspector, and runs a look-and-fix loop on screenshots. Use this specialist skill when the user asks for a prototype, a distinctive visual exploration, or specifically requests Taste Skill. Its full workflow supports landing pages, marketing sites, portfolios, product pages, one-pagers and other public-facing pages. For dashboards and app screens, use relevant visual-design principles without imposing marketing-page structures or gates. For routine frontend design, use the project's default design skill.
+description: tasteskill v2, the anti-slop frontend skill. Art direction for websites, distilled from a study of 247 curated gallery sites (One Page Love, Awwwards Sites of the Day). Deals researched directions (idea, composition, type, palette, photographs, section blueprints) from a library, enforces a strict no-slop house style with a real-browser inspector, and runs a look-and-fix loop on screenshots. Default skill for frontend design: use it when creating or restyling any interface, prototype or visual exploration. Its full workflow supports landing pages, marketing sites, portfolios, product pages, one-pagers and other public-facing pages. For dashboards and app screens, use relevant visual-design principles without imposing marketing-page structures or gates.
 ---
 
 # tasteskill v2
@@ -11,7 +11,7 @@ rules and a monospace caption. Nothing in it is wrong and nothing in it was deci
 
 ## Project compatibility
 
-This is a specialist alternative for prototypes and explicitly requested visual explorations. Use `frontend-design` by default for routine frontend design. The project instructions (`AGENTS.md`, `CLAUDE.md`), established product identity and the user's current request take precedence; this skill never permits replacing a project's purpose, brand, content model or security constraints.
+This is the default skill for frontend design. For routine changes to an existing interface, apply the relevant principles without running the full workflow. The project instructions (`AGENTS.md`, `CLAUDE.md`), established product identity and the user's current request take precedence; this skill never permits replacing a project's purpose, brand, content model or security constraints.
 
 For dashboards and app screens, apply the useful principles for art direction, typography, colour, composition, responsive behaviour and visual review. Do not impose the marketing-page section blueprints, the requirement for four or more photographs, a live marketing interaction, invented sample data, or the full-page inspector gates when they do not fit the interface. Keep real product content and existing visual language; never invent claims, reviews, users, wine/food/game data or personal details. Do not fetch external assets when that conflicts with project privacy or the task. Use the scripts only when Node 22+ and a compatible browser are available and the check fits the change.
 

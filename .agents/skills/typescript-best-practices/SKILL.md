@@ -6,8 +6,6 @@ paths: ["**/*.ts", "**/*.tsx"]
 
 # TypeScript best practices
 
-Apply the **type-system-discipline** principle skill first.
-
 | Rule | Summary |
 |------|---------|
 | Discriminated unions | Model variants with a `kind` literal discriminant so impossible states can't be represented. No optional-field bags. |
@@ -21,7 +19,7 @@ Apply the **type-system-discipline** principle skill first.
 | Type guards | Must verify the claim. A lying guard is worse than `as` because the bug hides behind a name that says it's safe. Name them `isX` or `hasX`. |
 | Exhaustiveness | Inline `const _exhaustive: never = x;` in default arms so the compiler errors when a new variant is added. |
 | `satisfies` over `as` | Validates the value without widening literal types. |
-| Boundary validation | Parse where data crosses in, into a named domain type. `Record<string, unknown>` (however spelled) stops at that parse. Trust types inside. See the **boundary-discipline** principle skill. |
+| Boundary validation | Parse where data crosses in, into a named domain type. `Record<string, unknown>` (however spelled) stops at that parse. Trust types inside. |
 | Schema-derived types | Reach for `Pick`/`Omit`/`Parameters`/`ReturnType`/`Awaited`/`typeof` before declaring a new interface. |
 | Object args | Pass objects, not positional, so argument order is self-documenting. Skip on hot paths (per-frame render, tokenizers, parsers). |
 | Real tests | Don't mock what you can run. Prefer the framework's real test primitives with leak/disposable checks, and verify UI in a running build. Mock only what you can't run locally. |
@@ -31,4 +29,4 @@ Examples: `references/patterns.md`.
 
 ## Project compatibility
 
-Apply these instructions within the repository's `AGENTS.md` and `CLAUDE.md`. Those files and the user's current request take precedence. Adapt the workflow to tools that are actually available; do not claim a tool, model, reviewer, or check was used when it was not. Do not spawn subagents unless the user or repository instructions explicitly request delegation. If this skill calls for parallel reviewers or workers, perform independent passes sequentially when delegation is not authorized. Do not add or run tests unless the user asks. Keep changes within the requested scope, do not create commits or pull requests unless requested, and retain any project-specific security, privacy, deployment, and approval constraints. Continue through reversible work without waiting for approval; pause only when information is essential or before a destructive or external action that needs authorization.
+Apply these instructions within the repository's `AGENTS.md` and `CLAUDE.md`. Those files and the user's current request take precedence. Adapt the workflow to tools that are actually available; do not claim a tool, model, reviewer, or check was used when it was not. Do not spawn subagents unless the user or repository instructions explicitly request delegation. If this skill calls for parallel reviewers or workers, perform independent passes sequentially when delegation is not authorized. Run the project's existing checks that fit the change; add new tests only when the user asks or this skill's workflow requires them. Keep changes within the requested scope, do not create commits or pull requests unless requested, and retain any project-specific security, privacy, deployment, and approval constraints. Continue through reversible work without waiting for approval; pause only when information is essential or before a destructive or external action that needs authorization.
